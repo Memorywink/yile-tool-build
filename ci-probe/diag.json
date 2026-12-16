@@ -1,0 +1,284 @@
+{
+ "collected_at": "2026-12-16T10:58:31Z",
+ "runs": [
+  {
+   "id": 49780594057,
+   "name": "Runner probe",
+   "event": "push",
+   "status": "in_progress",
+   "conclusion": null,
+   "created_at": "2026-12-16T10:58:25Z",
+   "updated_at": "2026-12-16T10:58:29Z",
+   "head_sha": "09d1a7dae7",
+   "jobs": [
+    {
+     "id": 153362555031,
+     "name": "Runner probe (ubuntu)",
+     "status": "in_progress",
+     "conclusion": null,
+     "runner": "GitHub Actions 1000000041",
+     "labels": [
+      "ubuntu-latest"
+     ],
+     "started_at": "2026-12-16T10:58:28Z",
+     "completed_at": null,
+     "steps": [
+      {
+       "n": 3,
+       "name": "Collect Actions diagnostics",
+       "conclusion": null,
+       "started_at": "2026-12-16T10:58:31Z",
+       "completed_at": null
+      },
+      {
+       "n": 6,
+       "name": "Post Checkout",
+       "conclusion": null,
+       "started_at": null,
+       "completed_at": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 49780593952,
+   "name": "Build YileTool IPA",
+   "event": "push",
+   "status": "queued",
+   "conclusion": null,
+   "created_at": "2026-12-16T10:58:25Z",
+   "updated_at": "2026-12-16T10:58:25Z",
+   "head_sha": "09d1a7dae7",
+   "jobs": [
+    {
+     "id": 153362554240,
+     "name": "Xcode Archive & Package IPA",
+     "status": "queued",
+     "conclusion": null,
+     "runner": null,
+     "labels": [
+      "macos-15"
+     ],
+     "started_at": "2026-12-16T10:58:25Z",
+     "completed_at": null,
+     "steps": []
+    }
+   ]
+  },
+  {
+   "id": 49779829363,
+   "name": "Runner probe",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-16T10:54:00Z",
+   "updated_at": "2026-12-16T10:54:16Z",
+   "head_sha": "898ecac721",
+   "jobs": [
+    {
+     "id": 153359879939,
+     "name": "Runner probe (ubuntu)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner": "GitHub Actions 1000000038",
+     "labels": [
+      "ubuntu-latest"
+     ],
+     "started_at": "2026-12-16T10:54:04Z",
+     "completed_at": "2026-12-16T10:54:16Z",
+     "steps": []
+    }
+   ]
+  },
+  {
+   "id": 49779829283,
+   "name": "Build YileTool IPA",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "failure",
+   "created_at": "2026-12-16T10:54:00Z",
+   "updated_at": "2026-12-16T10:55:18Z",
+   "head_sha": "898ecac721",
+   "jobs": [
+    {
+     "id": 153360082362,
+     "name": "Xcode Archive & Package IPA",
+     "status": "completed",
+     "conclusion": "failure",
+     "runner": "GitHub Actions 1000000039",
+     "labels": [
+      "macos-15"
+     ],
+     "started_at": "2026-12-16T10:54:24Z",
+     "completed_at": "2026-12-16T10:55:18Z",
+     "steps": [
+      {
+       "n": 7,
+       "name": "Build (unsigned)",
+       "conclusion": "failure",
+       "started_at": "2026-12-16T10:54:43Z",
+       "completed_at": "2026-12-16T10:55:12Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 49778697745,
+   "name": "Runner probe",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-16T10:47:38Z",
+   "updated_at": "2026-12-16T10:47:50Z",
+   "head_sha": "0004cf4386",
+   "jobs": [
+    {
+     "id": 153355959915,
+     "name": "Runner probe (ubuntu)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner": "GitHub Actions 1000000034",
+     "labels": [
+      "ubuntu-latest"
+     ],
+     "started_at": "2026-12-16T10:47:42Z",
+     "completed_at": "2026-12-16T10:47:50Z",
+     "steps": []
+    }
+   ]
+  },
+  {
+   "id": 49778697698,
+   "name": "Build YileTool IPA",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "created_at": "2026-12-16T10:47:38Z",
+   "updated_at": "2026-12-16T10:54:21Z",
+   "head_sha": "0004cf4386",
+   "jobs": [
+    {
+     "id": 153356017601,
+     "name": "Xcode Archive & Package IPA",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner": "GitHub Actions 1000000037",
+     "labels": [
+      "macos-15"
+     ],
+     "started_at": "2026-12-16T10:52:49Z",
+     "completed_at": "2026-12-16T10:54:20Z",
+     "steps": [
+      {
+       "n": 7,
+       "name": "Build (unsigned)",
+       "conclusion": "cancelled",
+       "started_at": "2026-12-16T10:53:07Z",
+       "completed_at": "2026-12-16T10:54:13Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 49778431791,
+   "name": "Build YileTool IPA",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "created_at": "2026-12-16T10:46:09Z",
+   "updated_at": "2026-12-16T10:47:45Z",
+   "head_sha": "bbd73d8100",
+   "jobs": [
+    {
+     "id": 153355890712,
+     "name": "Xcode Archive & Package IPA",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner": "GitHub Actions 1000000033",
+     "labels": [
+      "macos-15"
+     ],
+     "started_at": "2026-12-16T10:47:36Z",
+     "completed_at": "2026-12-16T10:47:44Z",
+     "steps": [
+      {
+       "n": 2,
+       "name": "Checkout",
+       "conclusion": "cancelled",
+       "started_at": "2026-12-16T10:47:38Z",
+       "completed_at": "2026-12-16T10:47:39Z"
+      },
+      {
+       "n": 14,
+       "name": "Report status to ci-status branch",
+       "conclusion": "failure",
+       "started_at": "2026-12-16T10:47:39Z",
+       "completed_at": "2026-12-16T10:47:39Z"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 49778431599,
+   "name": "Runner probe",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "success",
+   "created_at": "2026-12-16T10:46:09Z",
+   "updated_at": "2026-12-16T10:46:26Z",
+   "head_sha": "bbd73d8100",
+   "jobs": [
+    {
+     "id": 153355033450,
+     "name": "Runner probe (ubuntu)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner": "GitHub Actions 1000000031",
+     "labels": [
+      "ubuntu-latest"
+     ],
+     "started_at": "2026-12-16T10:46:13Z",
+     "completed_at": "2026-12-16T10:46:25Z",
+     "steps": []
+    }
+   ]
+  },
+  {
+   "id": 49777893060,
+   "name": "Build YileTool IPA",
+   "event": "push",
+   "status": "completed",
+   "conclusion": "cancelled",
+   "created_at": "2026-12-16T10:43:11Z",
+   "updated_at": "2026-12-16T10:46:11Z",
+   "head_sha": "99fc735b2c",
+   "jobs": [
+    {
+     "id": 153353199685,
+     "name": "Xcode Archive & Package IPA",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner": "",
+     "labels": [
+      "macos-15"
+     ],
+     "started_at": "2026-12-16T10:43:11Z",
+     "completed_at": "2026-12-16T10:46:10Z",
+     "steps": []
+    }
+   ]
+  }
+ ],
+ "failed_job_id": 153360082362,
+ "failed_log_bytes": 133,
+ "error_lines": [
+  "LOG_ERROR: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate header."
+ ],
+ "log_tail": [
+  "LOG_ERROR: HTTP Error 401: Server failed to authenticate the request. Please refer to the information in the www-authenticate header."
+ ]
+}
