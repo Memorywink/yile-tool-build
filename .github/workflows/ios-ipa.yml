@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f bundle/ios-project.tar.gz.b64 ]; then
-            base64 -d bundle/ios-project.tar.gz.b64 | tar xzf - -C .
+            python3 -c "import base64,sys; sys.stdout.buffer.write(base64.b64decode(open('bundle/ios-project.tar.gz.b64','rb').read()))" | tar xzf - -C .
           fi
           chmod +x build_ipa.sh || true
           ls -la
