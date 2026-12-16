@@ -1,0 +1,276 @@
+name: Build YileTool IPA
+
+# 触发方式：push 到 main、手动点击 Run workflow、或推送 v* 标签（附带生成 Release）
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: '签名导出方式（仅配置了签名证书时生效）'
+        required: false
+        default: 'development'
+        type: choice
+        options:
+          - development
+          - ad-hoc
+          - app-store
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Xcode Archive & Package IPA
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      SCHEME: YileTool
+      PROJECT: YileTool.xcodeproj
+      BUILD_DIR: build
+      # —— 可选签名凭据（不配置则自动走「未签名 IPA」路径）——
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+      APPLE_CERT_P12_PASSWORD: ${{ secrets.APPLE_CERT_P12_PASSWORD }}
+      APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+      APPLE_PROVISIONING_PROFILE_SPECIFIER: ${{ secrets.APPLE_PROVISIONING_PROFILE_SPECIFIER }}
+      # —— 可选：仓库变量 BUNDLE_ID，默认 com.yile.tool ——
+      BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      EXPORT_METHOD: ${{ github.event.inputs.export_method || 'development' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore iOS project bundle
+        run: |
+          set -euo pipefail
+          if [ -f bundle/ios-project.tar.gz.b64 ]; then
+            base64 -d bundle/ios-project.tar.gz.b64 | tar xzf - -C .
+          fi
+          chmod +x build_ipa.sh || true
+          ls -la
+          ls -la YileTool YileTool.xcodeproj
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+          sw_vers
+
+      - name: Resolve build parameters
+        id: params
+        run: |
+          BID="${BUNDLE_ID:-com.yile.tool}"
+          echo "bundle_id=$BID" >> "$GITHUB_OUTPUT"
+          if [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_CERT_P12_BASE64" ] && [ -n "$APPLE_PROVISIONING_PROFILE_BASE64" ]; then
+            echo "mode=signed" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=unsigned" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate app icon
+        run: |
+          ICON="YileTool/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+          if [ ! -f "$ICON" ]; then
+            swift scripts/make_icon.swift "$ICON"
+          fi
+          file "$ICON"
+
+      # ============================ 未签名 IPA ============================
+      - name: Build (unsigned)
+        if: steps.params.outputs.mode == 'unsigned'
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$BUILD_DIR/dd" \
+            clean build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            PRODUCT_BUNDLE_IDENTIFIER="${{ steps.params.outputs.bundle_id }}" \
+            ONLY_ACTIVE_ARCH=NO 2>&1 | tee "$BUILD_DIR/xcodebuild.log"
+
+          APP="$BUILD_DIR/dd/Build/Products/Release-iphoneos/$SCHEME.app"
+          test -d "$APP"
+          echo "--- app built ---"
+          plutil -p "$APP/Info.plist" | grep -E 'CFBundleDisplayName|CFBundleIdentifier|MinimumOSVersion|CFBundleShortVersionString' || true
+          lipo -info "$APP/$SCHEME" || true
+
+          rm -rf "$BUILD_DIR/ipa"
+          mkdir -p "$BUILD_DIR/ipa/Payload"
+          cp -R "$APP" "$BUILD_DIR/ipa/Payload/"
+          (cd "$BUILD_DIR/ipa" && zip -qry "../YileTool-unsigned.ipa" Payload)
+          ls -lh "$BUILD_DIR/YileTool-unsigned.ipa"
+
+      # ============================ 已签名 IPA ============================
+      - name: Import signing certificate & provisioning profile
+        if: steps.params.outputs.mode == 'signed'
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          echo "$APPLE_CERT_P12_BASE64" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERT_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychain -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -d > "$RUNNER_TEMP/profile.mobileprovision"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$APPLE_PROVISIONING_PROFILE_SPECIFIER.mobileprovision"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+      - name: Build & archive (signed)
+        if: steps.params.outputs.mode == 'signed'
+        run: |
+          set -euo pipefail
+          if [ "$EXPORT_METHOD" = "development" ]; then
+            SIGN_IDENTITY="Apple Development"
+          else
+            SIGN_IDENTITY="Apple Distribution"
+          fi
+          echo "SIGN_IDENTITY=$SIGN_IDENTITY"
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$BUILD_DIR/YileTool.xcarchive" \
+            clean archive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="${{ steps.params.outputs.bundle_id }}" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$APPLE_PROVISIONING_PROFILE_SPECIFIER" 2>&1 | tee "$BUILD_DIR/xcodebuild.log"
+
+      - name: Export signed IPA
+        if: steps.params.outputs.mode == 'signed'
+        run: |
+          set -euo pipefail
+          if [ "$EXPORT_METHOD" = "development" ]; then
+            SIGN_IDENTITY="Apple Development"
+          else
+            SIGN_IDENTITY="Apple Distribution"
+          fi
+          cat > "$BUILD_DIR/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>${EXPORT_METHOD}</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>${SIGN_IDENTITY}</string>
+            <key>provisioningProfiles</key>
+            <dict><key>${{ steps.params.outputs.bundle_id }}</key><string>${APPLE_PROVISIONING_PROFILE_SPECIFIER}</string></dict>
+            <key>stripSwiftSymbols</key><true/>
+            <key>compileBitcode</key><false/>
+            <key>destination</key><string>export</string>
+          </dict>
+          </plist>
+          PLIST
+          rm -rf "$BUILD_DIR/export"
+          xcodebuild -exportArchive \
+            -archivePath "$BUILD_DIR/YileTool.xcarchive" \
+            -exportOptionsPlist "$BUILD_DIR/ExportOptions.plist" \
+            -exportPath "$BUILD_DIR/export"
+          ls -lh "$BUILD_DIR/export"
+          IPA="$(find "$BUILD_DIR/export" -maxdepth 1 -name '*.ipa' | head -1)"
+          test -n "$IPA"
+          cp "$IPA" "$BUILD_DIR/YileTool-signed.ipa"
+          codesign -dv --verbose=2 "$BUILD_DIR/YileTool-signed.ipa" 2>/dev/null || true
+
+      - name: Verify IPA content
+        run: |
+          set -euo pipefail
+          ls -lh "$BUILD_DIR"/*.ipa
+          IPA="$(ls "$BUILD_DIR"/*.ipa | head -1)"
+          unzip -l "$IPA" | head -20
+          echo "IPA=$IPA" >> "$GITHUB_ENV"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YileTool-${{ steps.params.outputs.mode }}-ipa
+          path: build/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          {
+            echo "## 逸乐Tool iOS 构建结果"
+            echo ""
+            echo "| 项目 | 内容 |"
+            echo "| --- | --- |"
+            echo "| 构建模式 | ${{ steps.params.outputs.mode }} |"
+            echo "| Bundle ID | ${{ steps.params.outputs.bundle_id }} |"
+            echo "| 触发 | ${{ github.event_name }} @ ${{ github.sha }} |"
+            echo "| 产物 | \`$(basename "$IPA")\` |"
+            echo ""
+            if [ "${{ steps.params.outputs.mode }}" = "unsigned" ]; then
+              echo "> 未配置 Apple 签名凭据，产出为**未签名 IPA**：用 Sideloadly / AltStore / 爱思助手等工具以你的 Apple ID 自签后即可安装到 iPhone（免费账号 7 天需重签）。"
+            else
+              echo "> 已完成证书签名（${{ env.EXPORT_METHOD }}），凭据有效期内可直接安装到描述文件包含的设备。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report status to ci-status branch
+        if: always()
+        env:
+          MODE: ${{ steps.params.outputs.mode }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -u
+          mkdir -p ci-status
+          python3 - <<'PY'
+          import json, os, glob, datetime
+          data = {
+              "run_id": os.environ.get("GITHUB_RUN_ID"),
+              "run_number": os.environ.get("GITHUB_RUN_NUMBER"),
+              "job_status": os.environ.get("JOB_STATUS"),
+              "mode": os.environ.get("MODE"),
+              "sha": os.environ.get("GITHUB_SHA"),
+              "event": os.environ.get("GITHUB_EVENT_NAME"),
+              "finished_at": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          ipas = glob.glob("build/*.ipa")
+          if ipas:
+              p = ipas[0]
+              data["ipa"] = os.path.basename(p)
+              data["ipa_bytes"] = os.path.getsize(p)
+          log = "build/xcodebuild.log"
+          if os.path.exists(log):
+              lines = open(log, errors="replace").read().splitlines()
+              data["log_tail"] = lines[-40:]
+          json.dump(data, open("ci-status/last-run.json", "w"), ensure_ascii=False, indent=2)
+          print(json.dumps(data, ensure_ascii=False, indent=2))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-status
+          git add -f ci-status/last-run.json
+          git commit -m "ci: run ${GITHUB_RUN_NUMBER} status=${JOB_STATUS}" || true
+          git push -f origin ci-status
+
+      - name: Attach IPA to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/*.ipa
+          generate_release_notes: true
