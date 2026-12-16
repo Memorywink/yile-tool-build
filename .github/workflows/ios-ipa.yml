@@ -271,6 +271,22 @@ jobs:
           git commit -m "ci: run ${GITHUB_RUN_NUMBER} status=${JOB_STATUS}" || true
           git push -f origin ci-status
 
+      - name: Publish rolling release asset (unsigned, main branch)
+        if: steps.params.outputs.mode == 'unsigned' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-latest
+          name: 逸乐Tool iOS 最新构建（未签名 IPA）
+          body: |
+            由 GitHub Actions 在 macOS 云主机（Xcode）上自动编译打包，每次推送到 main 自动更新。
+
+            - 产物：`YileTool-unsigned.ipa`（arm64 真机包，最低 iOS 16.0，Bundle ID `com.yile.tool`）
+            - 安装：用 Sideloadly / AltStore / 爱思助手 等工具，填自己的 Apple ID 自签后安装到 iPhone
+
+            <sub>此 Release 由 CI 自动维护，请勿手动删除或改名。</sub>
+          files: build/*.ipa
+          overwrite_files: true
+
       - name: Attach IPA to GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
