@@ -3,6 +3,7 @@ name: Runner probe
 on:
   push:
     branches: [main]
+    paths: ['probe-trigger.txt']
   workflow_dispatch:
 
 permissions:
@@ -39,27 +40,29 @@ jobs:
                   return {"error": str(e)}
 
           out = {"collected_at": __import__("datetime").datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "runs": []}
-          runs = get(f"/repos/{repo}/actions/runs?per_page=15")
+          runs = get(f"/repos/{repo}/actions/runs?per_page=12")
           if "error" in runs:
               out["runs_error"] = runs["error"]
           for run in runs.get("workflow_runs", []):
               item = {
                   "id": run.get("id"), "name": run.get("name"), "event": run.get("event"),
                   "status": run.get("status"), "conclusion": run.get("conclusion"),
-                  "created_at": run.get("created_at"), "head_sha": (run.get("head_sha") or "")[:10],
-                  "jobs": [],
+                  "created_at": run.get("created_at"), "updated_at": run.get("updated_at"),
+                  "head_sha": (run.get("head_sha") or "")[:10], "jobs": [],
               }
               jobs = get(f"/repos/{repo}/actions/runs/{run['id']}/jobs")
               for j in jobs.get("jobs", []):
                   ji = {"name": j.get("name"), "status": j.get("status"), "conclusion": j.get("conclusion"),
-                        "runner": j.get("runner_name"), "labels": j.get("labels"), "steps": []}
+                        "runner": j.get("runner_name"), "labels": j.get("labels"),
+                        "started_at": j.get("started_at"), "completed_at": j.get("completed_at"), "steps": []}
                   for s in j.get("steps", []):
-                      ji["steps"].append({"n": s.get("number"), "name": s.get("name"), "conclusion": s.get("conclusion")})
+                      if s.get("conclusion") not in ("success", "skipped"):
+                          ji["steps"].append({"n": s.get("number"), "name": s.get("name"), "conclusion": s.get("conclusion")})
                   item["jobs"].append(ji)
               out["runs"].append(item)
           os.makedirs("ci-probe", exist_ok=True)
           json.dump(out, open("ci-probe/diag.json", "w"), ensure_ascii=False, indent=1)
-          print(json.dumps(out, ensure_ascii=False)[:4000])
+          print(json.dumps(out, ensure_ascii=False)[:2000])
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
